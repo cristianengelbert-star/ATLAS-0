@@ -82,7 +82,25 @@ Once assembled in volatile memory (RAM), the canonical string is processed using
 4. Enter your 3 Geo-Episodic Nodes, verify that effective entropy reaches **≥ 160 bits**, and run the **Memory Reconstruction Check** before relying on the derived master key.
 5. Click **WIPE RAM** and close the browser tab when finished.
 
----
+## Security Hardening: The Three Orthogonality Rules (v1.1 Draft)
+
+To defend against targeted AI-assisted biographical profiling and social engineering dictionary attacks, compliant ATLAS-0 implementations and users MUST enforce three strict orthogonality rules when selecting Geo-Episodic Nodes:
+
+### 1. Geographic Decoupling (The "Ghost Node" Requirement)
+At least one of the three chronological nodes MUST correspond to a one-time transit location with zero digital footprint (no geotagged photos, no electronic payment records, no public registries, and no social graph correlation). Binding at least one node to an unrecorded physical grid square (~14x14m) prevents an adversary from collapsing the global Plus Code search space using known home, work, or travel histories.
+
+### 2. Semantic Inversion (Zero Location-Event Correlation)
+The normalized `noun-verb` narrative layer MUST NOT describe the expected functional purpose of the chosen location (e.g., avoiding `exam-passed` at a university or `wave-surfed` at a beach). Instead, users must encode a private, accidental anomaly that occurred at that spot (e.g., `shoe-ripped` or `coffee-spilled`), ensuring the event cannot be inferred from map semantics or public records.
+
+### 3. Non-Visual Private Sensory Anchors
+The third layer (Sensory/Temporal Anchor) MUST exclude visually observable attributes that could appear in photographs or surveillance footage (such as clothing colors or public objects). Anchors must be restricted to internal, unrecorded physiological or sensory states—such as an acute physical sensation, localized temperature, specific odor, or internal timing discrepancy (e.g., `cold-ankles`, `sulfur-smell`, `watch-slow`).
+
+### Threat Model Summary
+| Attack Vector | Naive Selection | ATLAS-0 Orthogonality Hardened |
+| :--- | :--- | :--- |
+| **Biographical Graph Scraping** | Vulnerable (known addresses) | Mitigated (requires >=1 zero-trace transit node) |
+| **AI Semantic Prediction** | Vulnerable (location-linked verbs) | Mitigated (anomalous `noun-verb` decoupling) |
+| **Photo / Metadata Leakage** | Vulnerable (visual clothing/object anchors) | Mitigated (non-visual internal sensory anchors) |
 ---
 
 <a name="especificación-en-español"></a>
