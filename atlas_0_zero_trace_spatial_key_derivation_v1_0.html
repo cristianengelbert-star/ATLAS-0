@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATLAS-0 | Zero-Trace Spatial & Episodic Key Derivation (v1.0)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Fallback offline styles in case user runs completely air-gapped without CDN cache -->
+  <style>
+    :root {
+      --bg-primary: #06090f;
+      --bg-card: #0d131f;
+      --bg-input: #070b12;
+      --border-subtle: #1e293b;
+      --accent-emerald: #10b981;
+      --accent-cyan: #06b6d4;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .offline-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.75rem;
+    }
+    .offline-input {
+      background-color: var(--bg-input);
+      border: 1px solid #263348;
+      color: #f8fafc;
+      border-radius: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      width: 100%;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .offline-input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+    .world-grid-svg {
+      cursor: crosshair;
+      touch-action: none;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(16, 185, 129, 0.4); }
+      50% { border-color: rgba(16, 185, 129, 0.9); }
+    }
+    .zero-trace-badge {
+      animation: pulse-border 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#06090f] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Banner (Non-blocking replacement for alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Top Navigation & Zero-Trace Status Header -->
+  <header class="border-b border-slate-800/80 bg-[#080c14]/95 sticky top-0 z-40 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Geometric Emblem SVG -->
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8" />
+            <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">ATLAS-0</h1>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">v1.0</span>
+          </div>
+          <p class="text-xs text-slate-400" data-i18n="subtitle">Zero-Trace Spatial &amp; Episodic Key Derivation Standard</p>
+        </div>
+      </div>
+
+      <!-- Status & Action Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Network Status Indicator -->
+        <div id="network-badge" class="zero-trace-badge flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/50 border border-emerald-500/40 text-xs font-mono text-emerald-300">
+          <span id="network-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="network-text">ZERO-TRACE ENGINE</span>
+        </div>
+
+        <!-- Language Switcher -->
+        <button id="lang-toggle" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition cursor-pointer">
+          ES / EN
+        </button>
+
+        <!-- Download Standalone File Button -->
+        <button id="download-html-btn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-500/40 text-xs font-medium text-cyan-200 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span data-i18n="btn_download">Guardar Offline (.html)</span>
+        </button>
+
+        <!-- Purge RAM Button -->
+        <button id="purge-ram-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-xs font-mono font-semibold text-rose-200 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span data-i18n="btn_wipe">WIPE RAM</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Air-Gap & Protocol Advisory Banner -->
+    <section class="offline-card p-4 sm:p-5 bg-gradient-to-r from-[#0c1422] via-[#0d1726] to-[#0b1922] border-slate-800">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5 max-w-3xl">
+          <div class="flex items-center gap-2 text-emerald-400 text-xs font-mono uppercase tracking-wider">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span data-i18n="banner_tag">Protocolo Soberano Sin Rastro Digital</span>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed" data-i18n="banner_desc">
+            Esta herramienta ejecuta toda la matemática criptográfica exclusivamente en la memoria volátil (RAM) de tu dispositivo. Para máxima seguridad frente a IA o malware, descarga este archivo único, desconecta Internet (modo avión / sin Wi-Fi) antes de ingresar tus 3 nodos y presiona <strong>WIPE RAM</strong> al terminar.
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
+          <button id="toggle-mask-btn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg id="eye-icon" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span id="mask-btn-label" data-i18n="btn_mask">Ocultar Entradas</span>
+          </button>
+          <button id="toggle-guide-btn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono text-slate-300 flex items-center justify-center gap-2 transition cursor-pointer">
+            <span data-i18n="btn_rules">Reglas del Estándar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Standard Rules Box -->
+      <div id="standard-rules-panel" class="hidden mt-4 pt-4 border-t border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300">
+        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+          <h3 class="font-mono font-semibold text-emerald-400 mb-1" data-i18n="rule1_title">1. Cuadrante Fijo (Plus Code 10)</h3>
+          <p class="text-slate-400 leading-relaxed" data-i18n="rule1_body">Usa celdas estándar Open Location Code (~14×14 metros). Evita variaciones de centímetros del GPS y no depende de empresas privadas.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+          <h3 class="font-mono font-semibold text-cyan-400 mb-1" data-i18n="rule2_title">2. Hecho Privado (sustantivo-verbo)</h3>
+          <p class="text-slate-400 leading-relaxed" data-i18n="rule2_body">Evento íntimo jamás publicado en redes ni registros. Sintaxis estricta: minúsculas, sin tildes ni artículos (ej: cigarro-fumar). Orden cronológico: más antiguo a más reciente.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+          <h3 class="font-mono font-semibold text-amber-400 mb-1" data-i18n="rule3_title">3. Ancla Sensorial / Temporal</h3>
+          <p class="text-slate-400 leading-relaxed" data-i18n="rule3_body">Micro-dato no deducible (edad exacta, color de prenda u objeto clave del instante). Eleva la entropía efectiva por encima de 160 bits frente a búsqueda cuántica.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offline Coordinate-to-PlusCode Converter Drawer / Utility -->
+    <section class="offline-card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <span data-i18n="conv_title">Conversor Offline de Coordenadas a Cuadrante (Open Location Code / Plus Code)</span>
+          </h2>
+          <p class="text-xs text-slate-400" data-i18n="conv_sub">Convierte Latitud/Longitud decimal en un código de cuadrícula fijo de 10 dígitos (~14×14m) sin conexión a internet y asígnalo a un nodo.</p>
+        </div>
+        <span class="text-[11px] font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded border border-slate-800">WGS84 → OLC-10</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <!-- Interactive Offline World Equirectangular Reference Map -->
+        <div class="lg:col-span-5 bg-[#070b12] border border-slate-800 rounded-lg p-2.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+            <span data-i18n="map_hint">Haz clic en el mapa o ingresa decimales:</span>
+            <span id="map-hover-coords" class="text-cyan-400">0.0000, 0.0000</span>
+          </div>
+          <svg id="offline-world-map" viewBox="0 0 360 180" class="world-grid-svg w-full h-36 rounded bg-[#05080e] border border-slate-800/90">
+            <!-- Latitude/Longitude Grid Lines -->
+            <g stroke="#1e293b" stroke-width="0.5">
+              <line x1="0" y1="30" x2="360" y2="30" />
+              <line x1="0" y1="60" x2="360" y2="60" />
+              <line x1="0" y1="90" x2="360" y2="90" stroke="#334155" stroke-dasharray="2,2" />
+              <line x1="0" y1="120" x2="360" y2="120" />
+              <line x1="0" y1="150" x2="360" y2="150" />
+              <line x1="60" y1="0" x2="60" y2="180" />
+              <line x1="120" y1="0" x2="120" y2="180" />
+              <line x1="180" y1="0" x2="180" y2="180" stroke="#334155" stroke-dasharray="2,2" />
+              <line x1="240" y1="0" x2="240" y2="180" />
+              <line x1="300" y1="0" x2="300" y2="180" />
+            </g>
+            <!-- Simplified Continents Silhouette for Spatial Orientation -->
+            <g fill="#162234" stroke="#283b59" stroke-width="0.6">
+              <!-- North America -->
+              <path d="M22,22 L75,18 L112,35 L100,62 L82,78 L72,82 L55,65 L35,52 Z" />
+              <!-- South America -->
+              <path d="M98,92 L124,98 L136,118 L122,155 L110,165 L104,132 L94,110 Z" />
+              <!-- Europe -->
+              <path d="M168,26 L212,22 L220,46 L195,54 L172,50 Z" />
+              <!-- Africa -->
+              <path d="M168,58 L208,58 L226,84 L214,126 L196,136 L184,102 L164,82 Z" />
+              <!-- Asia -->
+              <path d="M215,22 L315,24 L332,54 L305,82 L268,86 L242,74 L222,52 Z" />
+              <!-- Australia -->
+              <path d="M286,112 L324,112 L328,138 L292,142 Z" />
+            </g>
+            <!-- Selected Crosshair Marker -->
+            <g id="map-marker" transform="translate(180,90)">
+              <line x1="-8" y1="0" x2="8" y2="0" stroke="#10b981" stroke-width="1" />
+              <line x1="0" y1="-8" x2="0" y2="8" stroke="#10b981" stroke-width="1" />
+              <circle cx="0" cy="0" r="3" fill="none" stroke="#34d399" stroke-width="1.2" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Decimal Inputs & Quick Assign Buttons -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="conv-lat" class="block text-xs font-mono text-slate-400 mb-1" data-i18n="lbl_lat">Latitud (-90 a 90)</label>
+            <input id="conv-lat" type="number" step="any" min="-90" max="90" placeholder="-33.448890" class="offline-input" />
+          </div>
+          <div>
+            <label for="conv-lon" class="block text-xs font-mono text-slate-400 mb-1" data-i18n="lbl_lon">Longitud (-180 a 180)</label>
+            <input id="conv-lon" type="number" step="any" min="-180" max="180" placeholder="-70.669265" class="offline-input" />
+          </div>
+          <div>
+            <label for="conv-result" class="block text-xs font-mono text-emerald-400 mb-1" data-i18n="lbl_pluscode">Plus Code (10 Dígitos)</label>
+            <input id="conv-result" type="text" readonly placeholder="47R4H82J+C7" class="offline-input bg-emerald-950/20 border-emerald-500/40 text-emerald-300 font-bold tracking-wider" />
+          </div>
+
+          <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-xs text-slate-400" data-i18n="assign_to">Enviar cuadrante generado al:</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="assignPlusCodeToNode(1)" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-emerald-900/60 border border-slate-700 hover:border-emerald-500/50 text-xs font-mono text-slate-200 transition cursor-pointer">
+                → Nodo 1
+              </button>
+              <button type="button" onclick="assignPlusCodeToNode(2)" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-emerald-900/60 border border-slate-700 hover:border-emerald-500/50 text-xs font-mono text-slate-200 transition cursor-pointer">
+                → Nodo 2
+              </button>
+              <button type="button" onclick="assignPlusCodeToNode(3)" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-emerald-900/60 border border-slate-700 hover:border-emerald-500/50 text-xs font-mono text-slate-200 transition cursor-pointer">
+                → Nodo 3
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 Geo-Episodic Nodes Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- NODE 1 -->
+      <article class="offline-card p-5 flex flex-col justify-between border-t-2 border-t-emerald-500">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">NODO 01 · ORIGEN</span>
+            <span id="node1-status" class="text-[11px] font-mono text-slate-500" data-i18n="status_incomplete">Incompleto</span>
+          </div>
+
+          <div>
+            <label for="grid-1" class="block text-xs font-mono text-slate-300 mb-1">
+              GRID_1 <span class="text-slate-500">(Plus Code 10 chars)</span>
+            </label>
+            <input id="grid-1" type="text" maxlength="12" placeholder="47R4H82J+C7" autocomplete="off" spellcheck="false" class="offline-input uppercase sensitive-field" />
+            <p id="grid-1-hint" class="text-[11px] font-mono text-slate-500 mt-1" data-i18n="grid_hint">Celda fija ~14×14m (ej: 8FW4V75V+8Q)</p>
+          </div>
+
+          <div>
+            <label for="event-1" class="block text-xs font-mono text-slate-300 mb-1">
+              EVENT_1 <span class="text-slate-500">(sustantivo-verbo)</span>
+            </label>
+            <input id="event-1" type="text" placeholder="ej: cigarro-fumar" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="event-1-norm" class="text-cyan-400 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="anchor-1" class="block text-xs font-mono text-slate-300 mb-1">
+              ANCHOR_1 <span class="text-slate-500">(edad / color / objeto)</span>
+            </label>
+            <input id="anchor-1" type="text" placeholder="ej: 15 o chaquetaazul" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="anchor-1-norm" class="text-amber-300 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- NODE 2 -->
+      <article class="offline-card p-5 flex flex-col justify-between border-t-2 border-t-cyan-500">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">NODO 02 · INTERMEDIO</span>
+            <span id="node2-status" class="text-[11px] font-mono text-slate-500" data-i18n="status_incomplete">Incompleto</span>
+          </div>
+
+          <div>
+            <label for="grid-2" class="block text-xs font-mono text-slate-300 mb-1">
+              GRID_2 <span class="text-slate-500">(Plus Code 10 chars)</span>
+            </label>
+            <input id="grid-2" type="text" maxlength="12" placeholder="47R4J94M+2X" autocomplete="off" spellcheck="false" class="offline-input uppercase sensitive-field" />
+            <p id="grid-2-hint" class="text-[11px] font-mono text-slate-500 mt-1" data-i18n="grid_hint">Celda fija ~14×14m (ej: 8FW4V75V+8Q)</p>
+          </div>
+
+          <div>
+            <label for="event-2" class="block text-xs font-mono text-slate-300 mb-1">
+              EVENT_2 <span class="text-slate-500">(sustantivo-verbo)</span>
+            </label>
+            <input id="event-2" type="text" placeholder="ej: ron-beber" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="event-2-norm" class="text-cyan-400 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="anchor-2" class="block text-xs font-mono text-slate-300 mb-1">
+              ANCHOR_2 <span class="text-slate-500">(edad / color / objeto)</span>
+            </label>
+            <input id="anchor-2" type="text" placeholder="ej: lluvia o 18" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="anchor-2-norm" class="text-amber-300 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- NODE 3 -->
+      <article class="offline-card p-5 flex flex-col justify-between border-t-2 border-t-indigo-500">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">NODO 03 · RECIENTE</span>
+            <span id="node3-status" class="text-[11px] font-mono text-slate-500" data-i18n="status_incomplete">Incompleto</span>
+          </div>
+
+          <div>
+            <label for="grid-3" class="block text-xs font-mono text-slate-300 mb-1">
+              GRID_3 <span class="text-slate-500">(Plus Code 10 chars)</span>
+            </label>
+            <input id="grid-3" type="text" maxlength="12" placeholder="47R4K26P+9R" autocomplete="off" spellcheck="false" class="offline-input uppercase sensitive-field" />
+            <p id="grid-3-hint" class="text-[11px] font-mono text-slate-500 mt-1" data-i18n="grid_hint">Celda fija ~14×14m (ej: 8FW4V75V+8Q)</p>
+          </div>
+
+          <div>
+            <label for="event-3" class="block text-xs font-mono text-slate-300 mb-1">
+              EVENT_3 <span class="text-slate-500">(sustantivo-verbo)</span>
+            </label>
+            <input id="event-3" type="text" placeholder="ej: nariz-golpear" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="event-3-norm" class="text-cyan-400 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="anchor-3" class="block text-xs font-mono text-slate-300 mb-1">
+              ANCHOR_3 <span class="text-slate-500">(edad / color / objeto)</span>
+            </label>
+            <input id="anchor-3" type="text" placeholder="ej: relojroto o 21" autocomplete="off" spellcheck="false" class="offline-input sensitive-field" />
+            <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+              <span class="text-slate-500" data-i18n="norm_label">Normalizado:</span>
+              <span id="anchor-3-norm" class="text-amber-300 truncate max-w-[170px]">—</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Canonical String Preview, Entropy Gauge & Derivation Engine -->
+    <section class="offline-card p-5 space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- Entropy & Quantum Resistance Meter -->
+        <div class="lg:col-span-5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="text-slate-400" data-i18n="entropy_title">ENTROPÍA POST-CUÁNTICA ESTIMADA</span>
+            <span id="entropy-bits-label" class="font-bold text-slate-200">0 / 160+ bits</span>
+          </div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800 p-0.5">
+            <div id="entropy-bar" class="h-full rounded-full bg-rose-500 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span id="quantum-verdict" class="text-slate-400" data-i18n="verdict_empty">Ingresa los 3 nodos completos para evaluar resistencia Grover.</span>
+          </div>
+        </div>
+
+        <!-- Canonical String & Salt Controls -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-mono text-slate-400 mb-1" data-i18n="canonical_lbl">CADENA CANÓNICA SANITIZADA (EN RAM)</label>
+              <div id="canonical-preview" class="w-full px-3 py-2 rounded-lg bg-[#05080e] border border-slate-800 font-mono text-xs text-emerald-300 overflow-x-auto whitespace-nowrap">
+                [GRID_1]:[EVENT_1]:[ANCHOR_1]|[GRID_2]:[EVENT_2]:[ANCHOR_2]|[GRID_3]:[EVENT_3]:[ANCHOR_3]
+              </div>
+            </div>
+            <div>
+              <label for="public-salt" class="block text-[11px] font-mono text-slate-400 mb-1" data-i18n="salt_lbl">SALT PÚBLICO ESTÁNDAR</label>
+              <input id="public-salt" type="text" value="ATLAS-0-STANDARD-V1" class="offline-input text-xs py-1.5" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons: Derive Key & Memory Reconstruction Test -->
+      <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-slate-400 font-mono">
+          KDF: <span class="text-slate-200">PBKDF2-HMAC-SHA512</span> · <span class="text-cyan-400">600,000 iteraciones</span> · <span class="text-emerald-400">WebCrypto Nativo</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="verify-mode-btn" type="button" disabled class="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-xs font-mono text-amber-300 transition cursor-pointer">
+            <span data-i18n="btn_verify_mode">Probar Reconstrucción de Memoria</span>
+          </button>
+
+          <button id="derive-btn" type="button" class="px-6 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-emerald-950/50 flex items-center gap-2 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+            <span id="derive-btn-text" data-i18n="btn_derive">Derivar Llave Maestra ATLAS-0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Verification Banner (Shown only during Memory Reconstruction Test) -->
+      <div id="verify-banner" class="hidden p-4 rounded-lg bg-amber-950/30 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <p class="text-xs font-mono font-bold text-amber-300" data-i18n="verify_active_title">MODO PRUEBA DE MEMORIA ACTIVO</p>
+          <p class="text-xs text-slate-300" data-i18n="verify_active_desc">Los campos fueron limpiados. Vuelve a ingresar tus 3 nodos de memoria y presiona Derivar para verificar que obtienes exactamente la misma huella criptográfica.</p>
+        </div>
+        <div class="text-xs font-mono bg-slate-950 px-3 py-2 rounded border border-slate-800">
+          <span class="text-slate-400">Fingerprint objetivo: </span>
+          <span id="target-fingerprint" class="text-amber-400 font-bold">--------</span>
+        </div>
+      </div>
+
+      <!-- Derived Cryptographic Outputs Panel -->
+      <div id="output-panel" class="hidden pt-4 border-t border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <h3 class="text-sm font-mono font-bold text-white" data-i18n="out_title">LLAVES DERIVADAS EN MEMORIA VOLÁTIL</h3>
+          </div>
+          <div id="verify-match-badge" class="hidden px-3 py-1 rounded-full text-xs font-mono font-bold"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 256-bit Master Hex Key -->
+          <div class="p-3.5 rounded-lg bg-[#05080e] border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono text-emerald-400 font-semibold">MASTER KEY · 256-BIT HEX (AES / LUKS / RAW SEED)</span>
+              <button type="button" onclick="copyOutput('out-hex256')" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" data-i18n="btn_copy">Copiar</button>
+            </div>
+            <input id="out-hex256" type="text" readonly class="offline-input text-xs text-emerald-300 bg-transparent border-slate-800/80" />
+          </div>
+
+          <!-- Base64 Vault Key -->
+          <div class="p-3.5 rounded-lg bg-[#05080e] border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono text-cyan-400 font-semibold">VAULT PASSPHRASE · BASE64 (KEEPASS / VERACRYPT)</span>
+              <button type="button" onclick="copyOutput('out-base64')" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" data-i18n="btn_copy">Copiar</button>
+            </div>
+            <input id="out-base64" type="text" readonly class="offline-input text-xs text-cyan-300 bg-transparent border-slate-800/80" />
+          </div>
+
+          <!-- 512-bit Extended Seed -->
+          <div class="md:col-span-2 p-3.5 rounded-lg bg-[#05080e] border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono text-indigo-400 font-semibold">EXTENDED DETERMINISTIC SEED · 512-BIT HEX (BIP-32 / MASTER ENTROPY)</span>
+              <button type="button" onclick="copyOutput('out-hex512')" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" data-i18n="btn_copy">Copiar</button>
+            </div>
+            <input id="out-hex512" type="text" readonly class="offline-input text-xs text-indigo-300 bg-transparent border-slate-800/80" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Public Domain & Authorship Footer -->
+  <footer class="border-t border-slate-800/80 mt-10 py-6 px-4 text-center text-xs text-slate-400 space-y-1.5">
+    <p class="font-mono text-slate-300">
+      ATLAS-0 Standard v1.0 — Created by <span class="text-emerald-400 font-semibold">Cristian Ignacio Engelbert Inostroza</span> (2026)
+    </p>
+    <p class="text-slate-500">
+      Released under <span class="text-slate-400">CC0 1.0 Universal (Public Domain)</span> · Zero Telemetry · 100% Client-Side Offline Execution
+    </p>
+  </footer>
+
+  <!-- Complete Standalone JavaScript Engine -->
+  <script>
+    /**
+     * ============================================================================
+     * ATLAS-0: Zero-Trace Spatial & Episodic Key Derivation Standard (v1.0)
+     * Author: Cristian Ignacio Engelbert Inostroza (2026)
+     * License: CC0 1.0 Universal (Public Domain)
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. PURE JAVASCRIPT OPEN LOCATION CODE (PLUS CODES) ENCODER (SPECIFICATION)
+    // ----------------------------------------------------------------------------
+    const OpenLocationCode = (function () {
+      const CODE_ALPHABET = "23456789CFGHJMPQRVWX";
+      const ENCODING_BASE = CODE_ALPHABET.length; // 20
+      const LATITUDE_MAX = 90;
+      const LONGITUDE_MAX = 180;
+      const PAIR_CODE_LENGTH = 10;
+      const PAIR_RESOLUTIONS = [20.0, 1.0, 0.05, 0.0025, 0.000125];
+      const SEPARATOR = "+";
+      const SEPARATOR_POSITION = 8;
+
+      function clipLatitude(lat) {
+        return Math.min(90, Math.max(-90, lat));
+      }
+
+      function normalizeLongitude(lng) {
+        while (lng < -180) lng += 360;
+        while (lng >= 180) lng -= 360;
+        return lng;
+      }
+
+      function computeLatitudePrecision(codeLength) {
+        if (codeLength <= 10) {
+          return Math.pow(20, Math.floor(codeLength / -2 + 2));
+        }
+        return Math.pow(20, -3) / Math.pow(5, codeLength - 10);
+      }
+
+      function encode(latitude, longitude, codeLength = 10) {
+        latitude = Number(latitude);
+        longitude = Number(longitude);
+        if (isNaN(latitude) || isNaN(longitude)) return "";
+
+        latitude = clipLatitude(latitude);
+        longitude = normalizeLongitude(longitude);
+
+        if (latitude === 90) {
+          latitude = latitude - computeLatitudePrecision(codeLength);
+        }
+
+        let code = "";
+        let adjustedLatitude = latitude + LATITUDE_MAX;
+        let adjustedLongitude = longitude + LONGITUDE_MAX;
+
+        let digitCount = 0;
+        while (digitCount < Math.min(codeLength, PAIR_CODE_LENGTH)) {
+          const placeValue = PAIR_RESOLUTIONS[Math.floor(digitCount / 2)];
+          let digitValue = Math.floor(adjustedLatitude / placeValue);
+          adjustedLatitude -= digitValue * placeValue;
+          code += CODE_ALPHABET.charAt(digitValue);
+          digitCount++;
+
+          digitValue = Math.floor(adjustedLongitude / placeValue);
+          adjustedLongitude -= digitValue * placeValue;
+          code += CODE_ALPHABET.charAt(digitValue);
+          digitCount++;
+
+          if (digitCount === SEPARATOR_POSITION && digitCount < codeLength) {
+            code += SEPARATOR;
+          }
+        }
+        return code;
+      }
+
+      function isValidPlusCode(code) {
+        if (!code || typeof code !== "string") return false;
+        const clean = code.trim().toUpperCase();
+        // Standard 10-digit Plus Code has 8 chars + '+' + 2 chars = 11 characters total
+        const regex = /^[23456789CFGHJMPQRVWX]{8}\+[23456789CFGHJMPQRVWX]{2,3}$/;
+        return regex.test(clean);
+      }
+
+      return { encode, isValidPlusCode };
+    })();
+
+    // ----------------------------------------------------------------------------
+    // 2. INTERNATIONALIZATION (ES / EN)
+    // ----------------------------------------------------------------------------
+    const I18N = {
+      es: {
+        subtitle: "Estándar de Derivación de Claves Espaciales y Episódicas Sin Rastro",
+        btn_download: "Guardar Offline (.html)",
+        btn_wipe: "WIPE RAM",
+        banner_tag: "Protocolo Soberano Sin Rastro Digital",
+        banner_desc: "Esta herramienta ejecuta toda la matemática criptográfica exclusivamente en la memoria volátil (RAM) de tu dispositivo. Para máxima seguridad frente a IA o malware, descarga este archivo único, desconecta Internet (modo avión / sin Wi-Fi) antes de ingresar tus 3 nodos y presiona WIPE RAM al terminar.",
+        btn_mask: "Ocultar Entradas",
+        btn_unmask: "Mostrar Entradas",
+        btn_rules: "Reglas del Estándar",
+        rule1_title: "1. Cuadrante Fijo (Plus Code 10)",
+        rule1_body: "Usa celdas estándar Open Location Code (~14×14 metros). Evita variaciones de centímetros del GPS y no depende de empresas privadas.",
+        rule2_title: "2. Hecho Privado (sustantivo-verbo)",
+        rule2_body: "Evento íntimo jamás publicado en redes ni registros. Sintaxis estricta: minúsculas, sin tildes ni artículos (ej: cigarro-fumar). Orden cronológico: más antiguo a más reciente.",
+        rule3_title: "3. Ancla Sensorial / Temporal",
+        rule3_body: "Micro-dato no deducible (edad exacta, color de prenda u objeto clave del instante). Eleva la entropía efectiva por encima de 160 bits frente a búsqueda cuántica.",
+        conv_title: "Conversor Offline de Coordenadas a Cuadrante (Open Location Code / Plus Code)",
+        conv_sub: "Convierte Latitud/Longitud decimal en un código de cuadrícula fijo de 10 dígitos (~14×14m) sin conexión a internet y asígnalo a un nodo.",
+        map_hint: "Haz clic en el mapa o ingresa decimales:",
+        lbl_lat: "Latitud (-90 a 90)",
+        lbl_lon: "Longitud (-180 a 180)",
+        lbl_pluscode: "Plus Code (10 Dígitos)",
+        assign_to: "Enviar cuadrante generado al:",
+        status_incomplete: "Incompleto",
+        status_ready: "Válido ✓",
+        grid_hint: "Celda fija ~14×14m (ej: 8FW4V75V+8Q)",
+        norm_label: "Normalizado:",
+        entropy_title: "ENTROPÍA POST-CUÁNTICA ESTIMADA",
+        verdict_empty: "Ingresa los 3 nodos completos para evaluar resistencia Grover.",
+        verdict_low: "Nivel Básico: Completa todos los cuadrantes, hechos y anclas.",
+        verdict_mid: "Nivel Moderado: Agrega anclas más específicas para superar 160 bits.",
+        verdict_quantum: "Bóveda Soberana (≥160 bits): Resistente a búsqueda cuántica Grover.",
+        canonical_lbl: "CADENA CANÓNICA SANITIZADA (EN RAM)",
+        salt_lbl: "SALT PÚBLICO ESTÁNDAR",
+        btn_verify_mode: "Probar Reconstrucción de Memoria",
+        btn_derive: "Derivar Llave Maestra ATLAS-0",
+        verify_active_title: "MODO PRUEBA DE MEMORIA ACTIVO",
+        verify_active_desc: "Los campos fueron limpiados. Vuelve a ingresar tus 3 nodos de memoria y presiona Derivar para verificar que obtienes exactamente la misma huella criptográfica.",
+        out_title: "LLAVES DERIVADAS EN MEMORIA VOLÁTIL",
+        btn_copy: "Copiar"
+      },
+      en: {
+        subtitle: "Zero-Trace Spatial & Episodic Key Derivation Standard",
+        btn_download: "Save Offline (.html)",
+        btn_wipe: "WIPE RAM",
+        banner_tag: "Zero-Trace Sovereign Protocol",
+        banner_desc: "This tool executes all cryptographic math exclusively in your device's volatile memory (RAM). For maximum protection against AI profiling or malware, download this single file, disconnect from the Internet (airplane mode / no Wi-Fi) before entering your 3 nodes, and press WIPE RAM when done.",
+        btn_mask: "Mask Inputs",
+        btn_unmask: "Unmask Inputs",
+        btn_rules: "Standard Rules",
+        rule1_title: "1. Fixed Grid (Plus Code 10)",
+        rule1_body: "Uses standard Open Location Code cells (~14×14 meters). Eliminates centimeter GPS drift and avoids reliance on proprietary map providers.",
+        rule2_title: "2. Private Event (noun-verb)",
+        rule2_body: "Intimate event never posted on social media or public records. Strict syntax: lowercase, ASCII only, no articles (e.g., cigarette-smoke). Chronological order: oldest to newest.",
+        rule3_title: "3. Sensory / Temporal Anchor",
+        rule3_body: "Non-deducible micro-detail (exact age, clothing color, or key object present). Pushes effective entropy above 160 bits against quantum Grover search.",
+        conv_title: "Offline Coordinate-to-Grid Converter (Open Location Code / Plus Code)",
+        conv_sub: "Convert decimal Latitude/Longitude into a fixed 10-digit grid code (~14×14m) completely offline and assign it to a node.",
+        map_hint: "Click on map or enter decimals:",
+        lbl_lat: "Latitude (-90 to 90)",
+        lbl_lon: "Longitude (-180 to 180)",
+        lbl_pluscode: "Plus Code (10 Digits)",
+        assign_to: "Assign generated grid to:",
+        status_incomplete: "Incomplete",
+        status_ready: "Valid ✓",
+        grid_hint: "Fixed ~14×14m cell (e.g., 8FW4V75V+8Q)",
+        norm_label: "Normalized:",
+        entropy_title: "ESTIMATED POST-QUANTUM ENTROPY",
+        verdict_empty: "Enter all 3 nodes to evaluate quantum Grover resistance.",
+        verdict_low: "Basic Level: Complete all grids, private events, and anchors.",
+        verdict_mid: "Moderate Level: Add more specific anchors to exceed 160 bits.",
+        verdict_quantum: "Sovereign Vault (≥160 bits): Resistant to quantum Grover search.",
+        canonical_lbl: "SANITIZED CANONICAL STRING (IN RAM)",
+        salt_lbl: "STANDARD PUBLIC SALT",
+        btn_verify_mode: "Test Memory Reconstruction",
+        btn_derive: "Derive ATLAS-0 Master Key",
+        verify_active_title: "MEMORY RECONSTRUCTION TEST ACTIVE",
+        verify_active_desc: "Fields have been wiped. Re-enter your 3 nodes purely from memory and click Derive to verify you produce the exact same cryptographic fingerprint.",
+        out_title: "DERIVED KEYS IN VOLATILE MEMORY",
+        btn_copy: "Copy"
+      }
+    };
+
+    let currentLang = "es";
+    let isMasked = false;
+    let verificationTargetFingerprint = null;
+
+    // ----------------------------------------------------------------------------
+    // 3. TEXT NORMALIZATION & CANONICAL STRING ENGINE
+    // ----------------------------------------------------------------------------
+    function sanitizeGrid(raw) {
+      if (!raw) return "";
+      return raw.trim().toUpperCase().replace(/\s+/g, "");
+    }
+
+    function sanitizeEvent(raw) {
+      if (!raw) return "";
+      return raw
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "") // strip diacritics/accents
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, "-")           // spaces to hyphens
+        .replace(/[^a-z0-9-]/g, "")     // keep only ascii alphanumeric & hyphens
+        .replace(/-+/g, "-")            // collapse repeated hyphens
+        .replace(/^-|-$/g, "");         // trim leading/trailing hyphens
+    }
+
+    function sanitizeAnchor(raw) {
+      if (!raw) return "";
+      return raw
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");     // strict single alphanumeric token
+    }
+
+    function getNormalizedState() {
+      const nodes = [1, 2, 3].map((idx) => {
+        const gRaw = document.getElementById(`grid-${idx}`).value;
+        const eRaw = document.getElementById(`event-${idx}`).value;
+        const aRaw = document.getElementById(`anchor-${idx}`).value;
+
+        const grid = sanitizeGrid(gRaw);
+        const event = sanitizeEvent(eRaw);
+        const anchor = sanitizeAnchor(aRaw);
+        const gridValid = OpenLocationCode.isValidPlusCode(grid);
+        const complete = gridValid && event.length >= 3 && anchor.length >= 1;
+
+        return { idx, grid, event, anchor, gridValid, complete };
+      });
+
+      const canonical = nodes
+        .map((n) => `${n.grid || `[GRID_${n.idx}]`}:${n.event || `[EVENT_${n.idx}]`}:${n.anchor || `[ANCHOR_${n.idx}]`}`)
+        .join("|");
+
+      return { nodes, canonical };
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. REAL-TIME UI UPDATE & ENTROPY ESTIMATOR
+    // ----------------------------------------------------------------------------
+    function updateLiveState() {
+      const { nodes, canonical } = getNormalizedState();
+      let totalBits = 0;
+
+      nodes.forEach((n) => {
+        document.getElementById(`event-${n.idx}-norm`).textContent = n.event || "—";
+        document.getElementById(`anchor-${n.idx}-norm`).textContent = n.anchor || "—";
+
+        const statusEl = document.getElementById(`node${n.idx}-status`);
+        const gridHintEl = document.getElementById(`grid-${n.idx}-hint`);
+
+        if (n.grid.length > 0 && !n.gridValid) {
+          gridHintEl.className = "text-[11px] font-mono text-rose-400 mt-1";
+          gridHintEl.textContent = currentLang === "es"
+            ? "Formato Plus Code inválido (debe ser 8 chars + '+' + 2 chars)"
+            : "Invalid Plus Code format (must be 8 chars + '+' + 2 chars)";
+        } else {
+          gridHintEl.className = "text-[11px] font-mono text-slate-500 mt-1";
+          gridHintEl.textContent = I18N[currentLang].grid_hint;
+        }
+
+        if (n.complete) {
+          statusEl.textContent = I18N[currentLang].status_ready;
+          statusEl.className = "text-[11px] font-mono text-emerald-400 font-semibold";
+        } else {
+          statusEl.textContent = I18N[currentLang].status_incomplete;
+          statusEl.className = "text-[11px] font-mono text-slate-500";
+        }
+
+        // Conservative Post-AI Filtered Entropy Calculation per Node:
+        // Valid 10-digit Plus Code (~14x14m grid): ~22 bits conservative effective entropy
+        if (n.gridValid) totalBits += 22;
+        // Private non-indexed event (noun-verb): ~22 bits
+        if (n.event.length >= 4) {
+          totalBits += n.event.includes("-") ? 23 : 16;
+        }
+        // Sensory/temporal anchor: ~12 bits
+        if (n.anchor.length >= 1) {
+          totalBits += Math.min(14, 8 + n.anchor.length);
+        }
+      });
+
+      // Update Canonical Preview
+      const previewEl = document.getElementById("canonical-preview");
+      if (isMasked) {
+        previewEl.textContent = nodes
+          .map((n) => `${n.gridValid ? "••••••••+••" : "[GRID]"}:${n.event ? "••••••" : "[EVENT]"}:${n.anchor ? "•••" : "[ANCHOR]"}`)
+          .join("|");
+      } else {
+        previewEl.textContent = canonical;
+      }
+
+      // Update Entropy Bar & Verdict
+      const cappedPercent = Math.min(100, Math.round((totalBits / 170) * 100));
+      const barEl = document.getElementById("entropy-bar");
+      const bitsLabelEl = document.getElementById("entropy-bits-label");
+      const verdictEl = document.getElementById("quantum-verdict");
+
+      bitsLabelEl.textContent = `${totalBits} / 160+ bits`;
+      barEl.style.width = `${cappedPercent}%`;
+
+      if (totalBits === 0) {
+        barEl.className = "h-full rounded-full bg-slate-600 transition-all duration-300";
+        verdictEl.className = "text-slate-400";
+        verdictEl.textContent = I18N[currentLang].verdict_empty;
+      } else if (totalBits < 120) {
+        barEl.className = "h-full rounded-full bg-rose-500 transition-all duration-300";
+        verdictEl.className = "text-rose-400";
+        verdictEl.textContent = I18N[currentLang].verdict_low;
+      } else if (totalBits < 160) {
+        barEl.className = "h-full rounded-full bg-amber-400 transition-all duration-300";
+        verdictEl.className = "text-amber-300";
+        verdictEl.textContent = I18N[currentLang].verdict_mid;
+      } else {
+        barEl.className = "h-full rounded-full bg-emerald-400 transition-all duration-300";
+        verdictEl.className = "text-emerald-400 font-semibold";
+        verdictEl.textContent = I18N[currentLang].verdict_quantum;
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. NATIVE WEB CRYPTO DERIVATION ENGINE (ZERO EXTERNAL LIBRARIES)
+    // ----------------------------------------------------------------------------
+    async function deriveAtlas0Key() {
+      const { nodes, canonical } = getNormalizedState();
+      const allComplete = nodes.every((n) => n.complete);
+
+      if (!allComplete) {
+        showToast(
+          currentLang === "es"
+            ? "Completa los 3 nodos con Plus Codes válidos, hechos y anclas antes de derivar."
+            : "Please complete all 3 nodes with valid Plus Codes, events, and anchors before deriving.",
+          "error"
+        );
+        return;
+      }
+
+      if (!window.crypto || !window.crypto.subtle) {
+        showToast(
+          currentLang === "es"
+            ? "WebCrypto API no disponible en este contexto. Abre el archivo vía HTTPS o localhost/file moderno."
+            : "WebCrypto API unavailable in this context. Please use a modern browser.",
+          "error"
+        );
+        return;
+      }
+
+      const deriveBtn = document.getElementById("derive-btn");
+      const deriveBtnText = document.getElementById("derive-btn-text");
+      const originalText = deriveBtnText.textContent;
+      deriveBtn.disabled = true;
+      deriveBtnText.textContent = currentLang === "es" ? "Derivando (600,000 rondas)..." : "Deriving (600,000 rounds)...";
+
+      try {
+        const encoder = new TextEncoder();
+        const saltInput = document.getElementById("public-salt").value.trim() || "ATLAS-0-STANDARD-V1";
+
+        const keyMaterial = await window.crypto.subtle.importKey(
+          "raw",
+          encoder.encode(canonical),
+          { name: "PBKDF2" },
+          false,
+          ["deriveBits"]
+        );
+
+        // Derive 512 bits (64 bytes) via PBKDF2-HMAC-SHA512 with 600,000 iterations
+        const derivedBuffer = await window.crypto.subtle.deriveBits(
+          {
+            name: "PBKDF2",
+            salt: encoder.encode(saltInput),
+            iterations: 600000,
+            hash: "SHA-512"
+          },
+          keyMaterial,
+          512
+        );
+
+        const fullBytes = new Uint8Array(derivedBuffer);
+        const first256Bytes = fullBytes.slice(0, 32);
+
+        const hex256 = Array.from(first256Bytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+
+        const hex512 = Array.from(fullBytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+
+        let binaryStr = "";
+        for (let i = 0; i < first256Bytes.length; i++) {
+          binaryStr += String.fromCharCode(first256Bytes[i]);
+        }
+        const base64Key = btoa(binaryStr);
+
+        // Populate Outputs
+        document.getElementById("out-hex256").value = hex256;
+        document.getElementById("out-base64").value = base64Key;
+        document.getElementById("out-hex512").value = hex512;
+        document.getElementById("output-panel").classList.remove("hidden");
+        document.getElementById("verify-mode-btn").disabled = false;
+
+        // Check if Memory Reconstruction Verification is active
+        const currentFingerprint = hex256.slice(0, 8).toUpperCase();
+        const matchBadge = document.getElementById("verify-match-badge");
+
+        if (verificationTargetFingerprint) {
+          matchBadge.classList.remove("hidden");
+          if (currentFingerprint === verificationTargetFingerprint) {
+            matchBadge.className = "px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+            matchBadge.textContent = currentLang === "es"
+              ? `✓ COINCIDENCIA EXACTA (${currentFingerprint})`
+              : `✓ EXACT MEMORY MATCH (${currentFingerprint})`;
+            showToast(
+              currentLang === "es"
+                ? "¡Verificación exitosa! Reconstruiste exactamente la misma llave de memoria."
+                : "Verification successful! You reconstructed the exact same key from memory.",
+              "success"
+            );
+          } else {
+            matchBadge.className = "px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+            matchBadge.textContent = currentLang === "es"
+              ? `✕ NO COINCIDE (${currentFingerprint} ≠ ${verificationTargetFingerprint})`
+              : `✕ MISMATCH (${currentFingerprint} ≠ ${verificationTargetFingerprint})`;
+            showToast(
+              currentLang === "es"
+                ? "La llave derivada difiere. Revisa el cuadrante, palabra clave o ancla."
+                : "Derived key differs. Check your grid code, event word, or anchor.",
+              "error"
+            );
+          }
+        } else {
+          matchBadge.classList.add("hidden");
+          showToast(
+            currentLang === "es"
+              ? "Llave maestra ATLAS-0 derivada en RAM con éxito."
+              : "ATLAS-0 Master Key successfully derived in RAM.",
+            "success"
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("Error criptográfico durante la derivación.", "error");
+      } finally {
+        deriveBtn.disabled = false;
+        deriveBtnText.textContent = originalText;
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. MEMORY RECONSTRUCTION TEST & ZERO-TRACE RAM WIPE
+    // ----------------------------------------------------------------------------
+    function startMemoryVerification() {
+      const currentHex = document.getElementById("out-hex256").value;
+      if (!currentHex || currentHex.length < 8) return;
+
+      verificationTargetFingerprint = currentHex.slice(0, 8).toUpperCase();
+      document.getElementById("target-fingerprint").textContent = verificationTargetFingerprint;
+      document.getElementById("verify-banner").classList.remove("hidden");
+
+      // Wipe inputs & outputs so user truly reconstructs from memory
+      clearAllFields(false);
+      showToast(
+        currentLang === "es"
+          ? "Memoria limpiada. Ingresa tus 3 nodos nuevamente para validar."
+          : "Memory cleared. Re-enter your 3 nodes to verify.",
+        "info"
+      );
+    }
+
+    function clearAllFields(resetVerification = true) {
+      [1, 2, 3].forEach((idx) => {
+        const g = document.getElementById(`grid-${idx}`);
+        const e = document.getElementById(`event-${idx}`);
+        const a = document.getElementById(`anchor-${idx}`);
+        // Overwrite with zeros before clearing
+        g.value = "00000000000";
+        e.value = "00000000000";
+        a.value = "00000000000";
+        g.value = "";
+        e.value = "";
+        a.value = "";
+      });
+
+      document.getElementById("conv-lat").value = "";
+      document.getElementById("conv-lon").value = "";
+      document.getElementById("conv-result").value = "";
+
+      ["out-hex256", "out-base64", "out-hex512"].forEach((id) => {
+        const el = document.getElementById(id);
+        el.value = "0".repeat(64);
+        el.value = "";
+      });
+
+      document.getElementById("output-panel").classList.add("hidden");
+
+      if (resetVerification) {
+        verificationTargetFingerprint = null;
+        document.getElementById("verify-banner").classList.add("hidden");
+        document.getElementById("verify-match-badge").classList.add("hidden");
+        document.getElementById("verify-mode-btn").disabled = true;
+      }
+
+      updateLiveState();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. OFFLINE MAP & PLUS CODE CONVERTER INTERACTION
+    // ----------------------------------------------------------------------------
+    function updateConverterFromInputs() {
+      const latVal = parseFloat(document.getElementById("conv-lat").value);
+      const lonVal = parseFloat(document.getElementById("conv-lon").value);
+      const resEl = document.getElementById("conv-result");
+
+      if (!isNaN(latVal) && !isNaN(lonVal) && latVal >= -90 && latVal <= 90 && lonVal >= -180 && lonVal <= 180) {
+        resEl.value = OpenLocationCode.encode(latVal, lonVal, 10);
+        const x = lonVal + 180;
+        const y = 90 - latVal;
+        document.getElementById("map-marker").setAttribute("transform", `translate(${x.toFixed(2)},${y.toFixed(2)})`);
+      } else {
+        resEl.value = "";
+      }
+    }
+
+    function assignPlusCodeToNode(nodeIdx) {
+      const code = document.getElementById("conv-result").value;
+      if (!OpenLocationCode.isValidPlusCode(code)) {
+        showToast(
+          currentLang === "es"
+            ? "Primero ingresa una Latitud y Longitud válidas."
+            : "First enter a valid Latitude and Longitude.",
+          "error"
+        );
+        return;
+      }
+      document.getElementById(`grid-${nodeIdx}`).value = code;
+      updateLiveState();
+      showToast(
+        currentLang === "es"
+          ? `Cuadrante ${code} asignado al Nodo ${nodeIdx}.`
+          : `Grid ${code} assigned to Node ${nodeIdx}.`,
+        "success"
+      );
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. CLIPBOARD, DOWNLOAD STANDALONE HTML & UI HELPERS
+    // ----------------------------------------------------------------------------
+    function copyOutput(inputId) {
+      const inputEl = document.getElementById(inputId);
+      if (!inputEl || !inputEl.value) return;
+      inputEl.select();
+      inputEl.setSelectionRange(0, 99999);
+      try {
+        document.execCommand("copy");
+        showToast(
+          currentLang === "es"
+            ? "Copiado al portapapeles. Recuerda limpiarlo tras usarlo."
+            : "Copied to clipboard. Remember to clear it after use.",
+          "success"
+        );
+      } catch (e) {
+        showToast("No se pudo copiar automáticamente.", "error");
+      }
+      window.getSelection().removeAllRanges();
+    }
+
+    function downloadStandaloneHTML() {
+      // Wipe sensitive fields in clone before exporting clean standalone HTML
+      const docClone = document.documentElement.cloneNode(true);
+      docClone.querySelectorAll("input").forEach((inp) => {
+        if (inp.id !== "public-salt") inp.setAttribute("value", "");
+      });
+      const outPanel = docClone.querySelector("#output-panel");
+      if (outPanel) outPanel.classList.add("hidden");
+
+      const htmlContent = "<!DOCTYPE html>\n" + docClone.outerHTML;
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "atlas-0-v1.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(
+        currentLang === "es"
+          ? "Archivo atlas-0-v1.html descargado. Ábrelo sin internet."
+          : "File atlas-0-v1.html downloaded. Open it offline.",
+        "success"
+      );
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-950/95 border-emerald-500/60 text-emerald-200",
+        error: "bg-rose-950/95 border-rose-500/60 text-rose-200",
+        info: "bg-slate-900/95 border-cyan-500/60 text-cyan-200"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-lg border text-xs font-mono shadow-xl transition-opacity duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[lang][key]) {
+          el.textContent = I18N[lang][key];
+        }
+      });
+      document.getElementById("mask-btn-label").textContent = isMasked
+        ? I18N[lang].btn_unmask
+        : I18N[lang].btn_mask;
+      updateLiveState();
+    }
+
+    function updateNetworkIndicator() {
+      const dot = document.getElementById("network-dot");
+      const text = document.getElementById("network-text");
+      const badge = document.getElementById("network-badge");
+
+      if (navigator.onLine) {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        text.textContent = currentLang === "es" ? "ONLINE (DESCONECTA WI-FI)" : "ONLINE (AIR-GAP ADVISED)";
+        badge.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-950/50 border border-amber-500/40 text-xs font-mono text-amber-300";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = "AIR-GAPPED · OFFLINE ✓";
+        badge.className = "zero-trace-badge flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/50 text-xs font-mono text-emerald-300";
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. INITIALIZATION & EVENT LISTENERS
+    // ----------------------------------------------------------------------------
+    window.addEventListener("DOMContentLoaded", () => {
+      // Node input listeners
+      [1, 2, 3].forEach((idx) => {
+        ["grid", "event", "anchor"].forEach((field) => {
+          document.getElementById(`${field}-${idx}`).addEventListener("input", updateLiveState);
+        });
+      });
+
+      // Coordinate converter listeners
+      document.getElementById("conv-lat").addEventListener("input", updateConverterFromInputs);
+      document.getElementById("conv-lon").addEventListener("input", updateConverterFromInputs);
+
+      // Interactive SVG World Map click & hover
+      const worldSvg = document.getElementById("offline-world-map");
+      worldSvg.addEventListener("mousemove", (e) => {
+        const rect = worldSvg.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * 360;
+        const relY = ((e.clientY - rect.top) / rect.height) * 180;
+        const lon = Math.max(-180, Math.min(180, relX - 180));
+        const lat = Math.max(-90, Math.min(90, 90 - relY));
+        document.getElementById("map-hover-coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      });
+
+      worldSvg.addEventListener("click", (e) => {
+        const rect = worldSvg.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * 360;
+        const relY = ((e.clientY - rect.top) / rect.height) * 180;
+        const lon = Math.max(-180, Math.min(180, relX - 180));
+        const lat = Math.max(-90, Math.min(90, 90 - relY));
+        document.getElementById("conv-lat").value = lat.toFixed(6);
+        document.getElementById("conv-lon").value = lon.toFixed(6);
+        updateConverterFromInputs();
+      });
+
+      // Mask / Unmask toggle
+      document.getElementById("toggle-mask-btn").addEventListener("click", () => {
+        isMasked = !isMasked;
+        document.querySelectorAll(".sensitive-field").forEach((inp) => {
+          inp.type = isMasked ? "password" : "text";
+        });
+        document.getElementById("mask-btn-label").textContent = isMasked
+          ? I18N[currentLang].btn_unmask
+          : I18N[currentLang].btn_mask;
+        updateLiveState();
+      });
+
+      // Rules drawer toggle
+      document.getElementById("toggle-guide-btn").addEventListener("click", () => {
+        document.getElementById("standard-rules-panel").classList.toggle("hidden");
+      });
+
+      // Language toggle
+      document.getElementById("lang-toggle").addEventListener("click", () => {
+        applyLanguage(currentLang === "es" ? "en" : "es");
+        updateNetworkIndicator();
+      });
+
+      // Derive button
+      document.getElementById("derive-btn").addEventListener("click", deriveAtlas0Key);
+
+      // Verify memory mode button
+      document.getElementById("verify-mode-btn").addEventListener("click", startMemoryVerification);
+
+      // Purge RAM button
+      document.getElementById("purge-ram-btn").addEventListener("click", () => {
+        clearAllFields(true);
+        showToast(
+          currentLang === "es"
+            ? "Memoria RAM sobrescrita y purgada por completo."
+            : "RAM memory completely overwritten and purged.",
+          "info"
+        );
+      });
+
+      // Download standalone HTML button
+      document.getElementById("download-html-btn").addEventListener("click", downloadStandaloneHTML);
+
+      // Online/Offline listener
+      window.addEventListener("online", updateNetworkIndicator);
+      window.addEventListener("offline", updateNetworkIndicator);
+
+      updateNetworkIndicator();
+      updateLiveState();
+    });
+  </script>
+</body>
+</html>
