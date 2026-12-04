@@ -4,6 +4,7 @@
 [![Standard](https://img.shields.io/badge/Standard-ATLAS--0_v1.0-00e5ff.svg)](#)
 [![Post-Quantum Resistance](https://img.shields.io/badge/Post--Quantum-160%2B_Bits_Entropy-00e676.svg)](#21-post-quantum-resistance-analysis--decryption-time)
 [![Architecture](https://img.shields.io/badge/Runtime-100%25_Offline_Zero--Trace-orange.svg)](#4-cryptographic-derivation--zero-trace-execution)
+[![DOI](https://zenodo.org/badge/github/1482854524.svg)](https://doi.org/10.5281/zenodo.24806944)
 
 > **Author / Autor:** Cristian Ignacio Engelbert Inostroza  
 > **Year / Año:** 2026  
